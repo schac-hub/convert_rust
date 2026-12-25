@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>convert_rust — n'importe quel langage vers Rust</title>
+<meta name="description" content="Convertissez un module WebAssembly en code Rust : comportement identique, erreurs explicites.">
+<style>
+  :root{
+    --bg:#0d1014; --panel:#141a21; --panel2:#1a222b; --line:#25303c;
+    --txt:#e6edf3; --dim:#8b9bad; --accent:#e3b341; --ok:#4ec9a0; --err:#f2758a;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:var(--sans);line-height:1.55;
+       -webkit-font-smoothing:antialiased;padding:0 20px 80px}
+  .wrap{max-width:980px;margin:0 auto}
+  header{padding:56px 0 32px;border-bottom:1px solid var(--line)}
+  .kicker{font-family:var(--mono);font-size:11.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);margin-bottom:14px}
+  h1{font-size:clamp(30px,5vw,46px);line-height:1.08;letter-spacing:-.02em;font-weight:650}
+  h1 em{font-style:normal;color:var(--accent)}
+  .lede{color:var(--dim);margin-top:14px;max-width:640px;font-size:15.5px}
+  .grid{display:grid;gap:18px;margin-top:34px}
+  @media(min-width:820px){.grid.two{grid-template-columns:1fr 1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px}
+  h2{font-size:13px;font-family:var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:14px}
+  #drop{border:1.5px dashed #33414f;border-radius:12px;padding:34px 20px;text-align:center;cursor:pointer;
+        transition:border-color .15s,background .15s;background:var(--panel2)}
+  #drop:hover,#drop.hot{border-color:var(--accent);background:#1d252e}
+  #drop strong{display:block;font-size:15px;margin-bottom:6px}
+  #drop span{color:var(--dim);font-size:13.5px}
+  .file{font-family:var(--mono);font-size:13px;color:var(--accent);margin-top:10px;word-break:break-all}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  select{font-family:var(--mono);font-size:13px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:11px 14px}
+  button{font-family:var(--sans);font-size:14px;font-weight:600;border-radius:8px;padding:11px 20px;
+         border:1px solid transparent;cursor:pointer;transition:opacity .15s,transform .05s}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .primary{background:var(--accent);color:#1a1405}
+  .ghost{background:transparent;color:var(--txt);border-color:var(--line)}
+  .ghost:hover{border-color:#3c4b5c}
+  #status{font-size:13.5px;color:var(--dim);margin-top:14px;min-height:20px}
+  #status.err{color:var(--err)}
+  .errbox{background:#241419;border:1px solid #5a2b37;border-radius:10px;padding:16px;margin-top:16px}
+  .errbox .code{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--err);margin-bottom:6px}
+  .errbox p{font-size:14px;color:#f0d3d9}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px 14px}
+  .stat b{display:block;font-family:var(--mono);font-size:22px;color:var(--accent);font-weight:600}
+  .stat span{font-size:11.5px;color:var(--dim);letter-spacing:.04em}
+  .diag{font-size:13px;color:#e8d9a8;background:#231d10;border:1px solid #4a3d18;border-radius:8px;padding:10px 12px;margin-top:10px}
+  .diag b{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--accent)}
+  pre{background:#0a0d11;border:1px solid var(--line);border-radius:10px;padding:16px;overflow:auto;
+      max-height:520px;font-family:var(--mono);font-size:12.5px;line-height:1.6;color:#cbd8e4;white-space:pre}
+  .codehead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+  .langs{font-size:13.5px;color:var(--dim)}
+  .langs b{color:var(--txt);font-weight:600}
+  .langs p+p{margin-top:10px}
+  code{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);
+       border-radius:5px;padding:2px 6px;color:#d7c48a}
+  footer{margin-top:44px;padding-top:22px;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+  footer a{color:var(--accent);text-decoration:none}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">WebAssembly → Rust</div>
+    <h1>Tout langage qui compile<br>devient <em>Rust</em> ou <em>Python</em>.</h1>
+    <p class="lede">Déposez un module <code>.wasm</code>. Le convertisseur restitue le comportement exact du programme, fonction par fonction, et vous rend un fichier Rust compilable. Les constructions qu'il ne sait pas encore traduire sont signalées explicitement, jamais devinées.</p>
+  </header>
+
+  <div class="grid two">
+    <section class="card">
+      <h2>1. Module source</h2>
+      <div id="drop" role="button" tabindex="0" aria-label="Choisir un fichier wasm">
+        <strong>Déposez un fichier .wasm</strong>
+        <span>ou cliquez pour parcourir · 8 Mo maximum</span>
+        <div class="file" id="fname"></div>
+      </div>
+      <input type="file" id="file" accept=".wasm,application/wasm" class="hide">
+      <div class="row">
+        <select id="target" aria-label="Langage de sortie">
+          <option value="rust">Sortie : Rust</option>
+          <option value="python">Sortie : Python</option>
+        </select>
+        <button class="primary" id="go" disabled>Convertir</button>
+        <button class="ghost" id="reset">Réinitialiser</button>
+      </div>
+      <div id="status" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. Résultat</h2>
+      <div id="stats" class="stats"></div>
+      <div id="diags"></div>
+      <div id="err" class="errbox hide"><div class="code" id="errcode"></div><p id="errmsg"></p></div>
+      <div id="out" class="hide" style="margin-top:18px">
+        <div class="codehead">
+          <span class="langs" id="outinfo"></span>
+          <span class="row" style="margin:0">
+            <button class="ghost" id="copy">Copier</button>
+            <button class="ghost" id="dl">Télécharger .rs</button>
+          </span>
+        </div>
+        <pre id="rust"></pre>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:18px">
+    <h2>Ce qui est couvert</h2>
+    <div class="langs">
+      <p><b>Traduisibles via WebAssembly</b> — C, C++, Rust, Zig, Go (TinyGo), Swift, Kotlin, Java (TeaVM), C#, Dart, TypeScript (AssemblyScript), Haskell, Fortran, Ada.</p>
+      <p><b>Front-end dédié</b> — Python, par analyse de l'arbre syntaxique.</p>
+      <p><b>Nécessitent un front-end spécifique</b> — Ruby, PHP, Lua : leur version WebAssembly embarque un interpréteur, on ne traduirait pas le programme.</p>
+      <p style="margin-top:14px"><b>Produire un .wasm</b> — Rust : <code>rustc --target wasm32-unknown-unknown --crate-type cdylib -O</code> · C/C++ : <code>clang --target=wasm32</code> ou <code>emcc</code> · Zig : <code>zig build-lib -target wasm32-freestanding</code> · Go : <code>tinygo build -target=wasm</code> · TypeScript : <code>asc</code>.</p>
+    </div>
+  </section>
+
+  <footer>
+    convert_rust 2.0 · <a href="https://github.com/schac-hub/convert_rust" rel="noopener">dépôt GitHub</a> ·
+    API : <code>POST /api/convert?target=rust|python</code> avec le binaire du module dans le corps.
+  </footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let fichier = null, dernierRust = '', dernierNom = 'module.rs';
+
+function etat(txt, estErreur) {
+  const s = $('#status');
+  s.textContent = txt || '';
+  s.className = estErreur ? 'err' : '';
+}
+
+function humain(n) {
+  return n < 1024 ? n + ' o' : n < 1048576 ? (n / 1024).toFixed(1) + ' Ko' : (n / 1048576).toFixed(1) + ' Mo';
+}
+
+function choisir(f) {
+  if (!f) return;
+  if (!/\.wasm$/i.test(f.name) && f.type !== 'application/wasm') {
+    etat('Ce fichier n\'est pas un .wasm. Convertissez d\'abord votre programme en WebAssembly.', true);
+    return;
+  }
+  fichier = f;
+  $('#fname').textContent = f.name + ' · ' + humain(f.size);
+  $('#go').disabled = false;
+  $('#err').classList.add('hide');
+  etat('Prêt à convertir.');
+}
+
+$('#drop').addEventListener('click', () => $('#file').click());
+$('#drop').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') $('#file').click(); });
+$('#file').addEventListener('change', e => choisir(e.target.files[0]));
+['dragenter', 'dragover'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('hot'); }));
+['dragleave', 'drop'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.remove('hot'); }));
+$('#drop').addEventListener('drop', e => choisir(e.dataTransfer.files[0]));
+
+$('#reset').addEventListener('click', () => {
+  fichier = null; dernierRust = '';
+  $('#fname').textContent = ''; $('#file').value = '';
+  $('#go').disabled = true; $('#stats').innerHTML = ''; $('#diags').innerHTML = '';
+  $('#out').classList.add('hide'); $('#err').classList.add('hide'); etat('');
+});
+
+$('#go').addEventListener('click', async () => {
+  if (!fichier) return;
+  $('#go').disabled = true;
+  etat('Conversion en cours…');
+  $('#err').classList.add('hide');
+  $('#stats').innerHTML = ''; $('#diags').innerHTML = '';
+  try {
+    const cible = $('#target').value;
+    const r = await fetch('/api/convert?target=' + encodeURIComponent(cible), {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: await fichier.arrayBuffer(),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      $('#errcode').textContent = d.error.code || 'ERREUR';
+      let m = d.error.message || 'Conversion impossible.';
+      if (d.error.offset !== null && d.error.offset !== undefined) m += ` (offset ${d.error.offset})`;
+      if (d.error.fn) m += ` — fonction ${d.error.fn}`;
+      $('#errmsg').textContent = m;
+      $('#err').classList.remove('hide');
+      etat('Conversion refusée.', true);
+      return;
+    }
+    const st = d.stats;
+    $('#stats').innerHTML = [
+      [st.exportees, 'exportées'], [st.traduites, 'traduites'],
+      [st.lineaires, 'directes'], [st.automates, 'automates'], [st.stubs, 'stubs']
+    ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+    $('#diags').innerHTML = (d.diagnostics || []).slice(0, 6).map(x =>
+      `<div class="diag"><b>${x.code}</b> · ${x.fn || '—'} — ${x.message}</div>`).join('');
+    dernierRust = d.code;
+    dernierNom = fichier.name.replace(/\.wasm$/i, '') + (d.cible === 'python' ? '.py' : '.rs');
+    $('#rust').textContent = d.code;
+    $('#outinfo').textContent = humain(d.octets) + ' en entrée · ' + (d.code.length / 1024).toFixed(1) + ' Ko de ' + d.cible;
+    $('#out').classList.remove('hide');
+    etat(`Terminé : ${st.traduites} fonction(s) traduite(s)${st.stubs ? ', ' + st.stubs + ' stub(s)' : ''}.`);
+  } catch (e) {
+    $('#errcode').textContent = 'RESEAU';
+    $('#errmsg').textContent = 'Le service n\'a pas répondu : ' + e.message;
+    $('#err').classList.remove('hide');
+    etat('Échec de la requête.', true);
+  } finally {
+    $('#go').disabled = false;
+  }
+});
+
+$('#copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(dernierRust); etat('Code copié dans le presse-papiers.'); }
+  catch { etat('Copie impossible : sélectionnez le code à la main.', true); }
+});
+
+$('#dl').addEventListener('click', () => {
+  const b = new Blob([dernierRust], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = dernierNom; a.click();
+  URL.revokeObjectURL(a.href);
+});
+</script>
+</body>
+</html>

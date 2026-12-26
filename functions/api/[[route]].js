@@ -2,7 +2,7 @@ import { convert, ConvertError } from '../../src/engine.js';
 
 const MAX_OCTETS = 8 * 1024 * 1024;
 const VERSION = '2.0.0';
-const CIBLES = ['rust', 'python'];
+const CIBLES = ['rust', 'python', 'c'];
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {

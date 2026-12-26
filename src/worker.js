@@ -12,7 +12,7 @@ const json = (obj, status = 200) =>
 const fail = (code, message, status, extra = {}) =>
   json({ ok: false, error: { code, message, ...extra } }, status);
 
-const CIBLES = ['rust', 'python'];
+const CIBLES = ['rust', 'python', 'c'];
 
 const LANGAGES = {
   compiles: ['C', 'C++', 'Rust', 'Zig', 'Go (TinyGo)', 'Swift', 'Kotlin', 'Java (TeaVM)', 'C#', 'Dart', 'TypeScript (AssemblyScript)', 'Haskell', 'Fortran', 'Ada'],

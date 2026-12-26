@@ -1,6 +1,7 @@
 import { ConvertError, parse, decode, PRIM } from './wasm.js';
 import * as backendRust from './backends/rust.js';
 import * as backendPython from './backends/python.js';
+import * as backendC from './backends/c.js';
 
 const KEYWORDS = new Set(('as break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while async await box do final macro override priv typeof unsized virtual yield try abstract become').split(' '));
 
@@ -12,7 +13,7 @@ function ident(s, fallback) {
   return r;
 }
 
-const BACKENDS = { rust: backendRust, python: backendPython };
+const BACKENDS = { rust: backendRust, python: backendPython, c: backendC };
 
 export function convert(buf, opts = {}) {
   const target = String(opts.target || 'rust').toLowerCase();

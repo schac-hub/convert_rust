@@ -303,51 +303,5 @@ $('#dl').addEventListener('click', () => {
     });
   })();
   </script>
-<script>
-/* watOverride : la cible choisie dans le menu doit etre respectee */
-(function () {
-  var ta = document.getElementById('watsrc');
-  if (!ta) return;
-  var box = ta.parentNode;
-  while (box && !box.querySelector('button')) box = box.parentNode;
-  var btn = box ? box.querySelector('button') : null;
-  if (!btn) return;
-  var fresh = btn.cloneNode(true);
-  btn.parentNode.replaceChild(fresh, btn);
-  fresh.addEventListener('click', function () {
-    var sel = document.getElementById('target');
-    var cible = sel ? sel.value : 'rust';
-    fresh.disabled = true;
-    fetch('/api/convert?target=' + encodeURIComponent(cible), {
-      method: 'POST',
-      headers: { 'content-type': 'text/plain; charset=utf-8' },
-      body: ta.value
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      var out = document.getElementById('out');
-      var code = document.getElementById('rust');
-      var info = document.getElementById('outinfo');
-      var err = document.getElementById('err');
-      if (!d.ok) {
-        if (out) out.classList.add('hide');
-        if (err) err.classList.remove('hide');
-        var ec = document.getElementById('errcode');
-        var em = document.getElementById('errmsg');
-        if (ec) ec.textContent = d.error.code || 'ERREUR';
-        if (em) em.textContent = d.error.message + (d.error.ligne ? ' (ligne ' + d.error.ligne + ')' : '');
-      } else {
-        if (err) err.classList.add('hide');
-        if (out) out.classList.remove('hide');
-        if (code) code.value = d.code;
-        if (info) info.textContent = d.cible + ' \u00b7 ' + d.stats.traduites + '/' + d.stats.exportees + ' fonctions traduites';
-      }
-      fresh.disabled = false;
-    }).catch(function (e) {
-      fresh.disabled = false;
-      var em = document.getElementById('errmsg');
-      if (em) em.textContent = 'Reseau indisponible : ' + e.message;
-    });
-  });
-})();
-</script>
 </body>
 </html>

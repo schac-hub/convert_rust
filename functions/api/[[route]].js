@@ -1,4 +1,5 @@
 import { convert, ConvertError } from '../../src/engine.js';
+import { assembleWat, WatError } from '../../src/wat.js';
 
 const MAX_OCTETS = 8 * 1024 * 1024;
 const VERSION = '2.0.0';
@@ -45,6 +46,20 @@ export async function onRequest(context) {
       return fail('LECTURE', "Le corps de la requête n'a pas pu être lu. Envoyez le binaire brut du .wasm.", 400);
     }
     if (!buf.length) return fail('VIDE', 'Corps vide : envoyez le contenu binaire du module .wasm.', 400);
+
+    // Entrée texte (WAT) : on assemble en binaire avant de convertir
+    const ct = (request.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('text/plain') || ct.includes('application/json') || buf[0] === 0x28) {
+      const brut = new TextDecoder().decode(buf);
+      let texte = brut;
+      try { if (brut.trim().startsWith('{')) texte = JSON.parse(brut).wat || ''; } catch { /* texte brut */ }
+      try {
+        buf = assembleWat(texte);
+      } catch (e) {
+        if (e instanceof WatError) return fail('WAT', e.message, 422, { ligne: e.line ?? null });
+        return fail('WAT', "Le code WAT n'a pas pu être assemblé : " + (e && e.message ? e.message : 'erreur inconnue'), 422);
+      }
+    }
     if (buf.length > MAX_OCTETS)
       return fail('TROP_GROS', `Module trop volumineux (${(buf.length / 1048576).toFixed(1)} Mo). Limite : 8 Mo.`, 413);
 

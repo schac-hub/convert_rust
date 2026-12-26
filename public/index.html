@@ -51,8 +51,9 @@
   .stat span{font-size:11.5px;color:var(--dim);letter-spacing:.04em}
   .diag{font-size:13px;color:#e8d9a8;background:#231d10;border:1px solid #4a3d18;border-radius:8px;padding:10px 12px;margin-top:10px}
   .diag b{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--accent)}
-  pre{background:#0a0d11;border:1px solid var(--line);border-radius:10px;padding:16px;overflow:auto;
+  pre,textarea#rust{background:#0a0d11;border:1px solid var(--line);border-radius:10px;padding:16px;overflow:auto;
       max-height:520px;font-family:var(--mono);font-size:12.5px;line-height:1.6;color:#cbd8e4;white-space:pre}
+  textarea#rust{width:100%;box-sizing:border-box;resize:vertical;min-height:320px;outline:none}
   .codehead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
   .langs{font-size:13.5px;color:var(--dim)}
   .langs b{color:var(--txt);font-weight:600}
@@ -81,10 +82,11 @@
         <div class="file" id="fname"></div>
       </div>
       <input type="file" id="file" accept=".wasm,application/wasm" class="hide">
+      <div id="langs" class="hide" style="margin-top:14px;font-size:13px;color:var(--dim)"></div>
       <div class="row">
         <select id="target" aria-label="Langage de sortie">
           <option value="rust">Sortie : Rust</option>
-          <option value="c">C99</option><option value="python">Sortie : Python</option>
+          <option value="c">Sortie : C</option><option value="python">Sortie : Python</option>
         </select>
         <button class="primary" id="go" disabled>Convertir</button>
         <button class="ghost" id="reset">Réinitialiser</button>
@@ -105,7 +107,7 @@
             <button class="ghost" id="dl">Télécharger .rs</button>
           </span>
         </div>
-        <pre id="rust"></pre>
+        <textarea id="rust" spellcheck="false" aria-label="Code genere, modifiable avant copie"></textarea>
       </div>
     </section>
   </div>
@@ -153,7 +155,14 @@ function choisir(f) {
   etat('Prêt à convertir.');
 }
 
-$('#drop').addEventListener('click', () => $('#file').click());
+fetch('/api/languages').then(r => r.json()).then(d => {
+    const el = $('#langs'); if (!el || !d.compiles) return;
+    el.classList.remove('hide');
+    el.innerHTML = '<strong style="color:var(--txt)">Langages sources acceptes</strong> (compiles en .wasm) : ' +
+      d.compiles.join(' · ') + '<br><span style="opacity:.75">L\'entree est le fichier .wasm compile, pas le code source. ' +
+      'Les cibles de sortie sont ' + d.cibles.join(', ') + '.</span>';
+  }).catch(() => {});
+  $('#drop').addEventListener('click', () => $('#file').click());
 $('#drop').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') $('#file').click(); });
 $('#file').addEventListener('change', e => choisir(e.target.files[0]));
 ['dragenter', 'dragover'].forEach(ev => $('#drop').addEventListener(ev, e => { e.preventDefault(); $('#drop').classList.add('hot'); }));
@@ -200,7 +209,7 @@ $('#go').addEventListener('click', async () => {
       `<div class="diag"><b>${x.code}</b> · ${x.fn || '—'} — ${x.message}</div>`).join('');
     dernierRust = d.code;
     dernierNom = fichier.name.replace(/\.wasm$/i, '') + (d.cible === 'python' ? '.py' : '.rs');
-    $('#rust').textContent = d.code;
+    $('#rust').value = d.code;
     $('#outinfo').textContent = humain(d.octets) + ' en entrée · ' + (d.code.length / 1024).toFixed(1) + ' Ko de ' + d.cible;
     $('#out').classList.remove('hide');
     etat(`Terminé : ${st.traduites} fonction(s) traduite(s)${st.stubs ? ', ' + st.stubs + ' stub(s)' : ''}.`);
@@ -226,5 +235,73 @@ $('#dl').addEventListener('click', () => {
   URL.revokeObjectURL(a.href);
 });
 </script>
+
+  <section id="editeur-wat" style="margin-top:22px">
+    <h2 style="font-size:15px;margin:0 0 8px">Ou éditez directement du code WAT</h2>
+    <p style="color:var(--dim);font-size:13px;margin:0 0 10px">
+      Le WAT est le format texte de WebAssembly : modifiable, assemblé ici même, puis converti vers la cible choisie ci-dessus.
+    </p>
+    <textarea id="watsrc" spellcheck="false" aria-label="Code WAT à convertir"
+      style="width:100%;box-sizing:border-box;min-height:220px;background:#0a0d11;border:1px solid var(--line);border-radius:10px;padding:14px;font-family:var(--mono);font-size:12.5px;line-height:1.6;color:#cbd8e4;resize:vertical"></textarea>
+    <div style="margin-top:10px;display:flex;gap:10px;align-items:center">
+      <button id="watgo">Convertir ce code</button>
+      <span id="watmsg" style="font-size:12.5px;color:var(--dim)"></span>
+    </div>
+  </section>
+  <script>
+  (function(){
+    var ex = ['(module',
+      '  (func $add (export "add") (param $a i32) (param $b i32) (result i32)',
+      '    local.get $a',
+      '    local.get $b',
+      '    i32.add)',
+      '',
+      '  (func $factorielle (export "factorielle") (param $n i32) (result i32)',
+      '    (local $r i32) (local $i i32)',
+      '    i32.const 1',
+      '    local.set $r',
+      '    i32.const 1',
+      '    local.set $i',
+      '    block',
+      '      loop',
+      '        local.get $i',
+      '        local.get $n',
+      '        i32.gt_s',
+      '        br_if 1',
+      '        local.get $r',
+      '        local.get $i',
+      '        i32.mul',
+      '        local.set $r',
+      '        local.get $i',
+      '        i32.const 1',
+      '        i32.add',
+      '        local.set $i',
+      '        br 0',
+      '      end',
+      '    end',
+      '    local.get $r)',
+      ')'].join('\n');
+    var ta = document.getElementById('watsrc');
+    if (ta && !ta.value) ta.value = ex;
+    document.getElementById('watgo').addEventListener('click', async function(){
+      var msg = document.getElementById('watmsg');
+      var cible = document.getElementById('target').value;
+      msg.textContent = 'Conversion en cours...';
+      try {
+        var r = await fetch('/api/convert?target=' + encodeURIComponent(cible), {
+          method: 'POST', headers: {'content-type':'text/plain; charset=utf-8'}, body: ta.value });
+        var d = await r.json();
+        if (!d.ok) { msg.textContent = 'Erreur ' + d.error.code + ' : ' + d.error.message; return; }
+        document.getElementById('out').classList.remove('hide');
+        document.getElementById('rust').value = d.code;
+        var inf = document.getElementById('outinfo');
+        if (inf) inf.textContent = 'WAT · ' + d.stats.traduites + ' fonction(s) · cible ' + d.cible;
+        var fn = document.getElementById('fname');
+        if (fn) fn.textContent = 'éditeur WAT';
+        msg.textContent = 'Converti en ' + d.cible + '.';
+      } catch (e) { msg.textContent = 'Réseau indisponible : ' + e.message; }
+    });
+  })();
+  </script>
 </body>
 </html>
